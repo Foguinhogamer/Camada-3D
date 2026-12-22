@@ -1,0 +1,228 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isStoreAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'alisonsinho1605@gmail.com';
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['ENVIADO', 'EM_IMPRESSAO', 'PRONTO', 'ENTREGUE', 'CANCELADO'];
+    }
+
+    function isTerminalOrderStatus(status) {
+      return status in ['ENTREGUE', 'CANCELADO'];
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.orderCode is string && data.orderCode.size() >= 4 && data.orderCode.size() <= 20 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+             data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 30 &&
+             (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 120)) &&
+             data.recipientEmail is string && data.recipientEmail.size() >= 5 && data.recipientEmail.size() <= 120 &&
+             data.deliveryType in ['RETIRADA', 'ENTREGA'] &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('cep' in data) || (data.cep is string && data.cep.size() <= 20)) &&
+             data.paymentMethod in ['PIX', 'CARTAO', 'DINHEIRO'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+             data.items[0] is map &&
+             data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000 &&
+             data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000 &&
+             data.total is number && data.total >= 0 && data.total <= 1010000 &&
+             isValidOrderStatus(data.status) &&
+             data.emailDispatched is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 30 &&
+             data.category in ['DECORACAO', 'SETUP', 'COLECIONAVEIS', 'UTILITARIOS', 'SOB_MEDIDA'] &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+             data.price is number && data.price > 0 && data.price <= 100000 &&
+             data.printTimeHours is number && data.printTimeHours > 0 && data.printTimeHours <= 500 &&
+             data.layerHeight is string && data.layerHeight.size() >= 1 && data.layerHeight.size() <= 20 &&
+             data.materials is list && data.materials.size() >= 1 && data.materials.size() <= 6 &&
+             data.materials[0] is string &&
+             data.imageKey in ['vase', 'organizer', 'dragon', 'hero'] &&
+             data.availableStock is bool &&
+             data.published is bool &&
+             data.featured is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidStoreConfig(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80 &&
+             data.sellerEmail is string && data.sellerEmail.size() >= 5 && data.sellerEmail.size() <= 120 &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 30)) &&
+             (!('pixKey' in data) || (data.pixKey is string && data.pixKey.size() <= 120)) &&
+             (!('pickupAddress' in data) || (data.pickupAddress is string && data.pickupAddress.size() <= 240)) &&
+             data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 5000 &&
+             data.updatedAt is timestamp;
+    }
+
+    // --- ORDERS ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) &&
+                    (existing().userId == request.auth.uid || isStoreAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().userId == request.auth.uid || isStoreAdmin());
+
+      allow create: if isSignedIn() && isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'ENVIADO' &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().keys().hasAll([
+                         'userId', 'orderCode', 'customerName', 'customerPhone',
+                         'recipientEmail', 'deliveryType', 'paymentMethod',
+                         'items', 'subtotal', 'shippingFee', 'total',
+                         'status', 'emailDispatched', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'orderCode', 'customerName', 'customerPhone',
+                         'customerEmail', 'recipientEmail', 'deliveryType',
+                         'address', 'cep', 'paymentMethod', 'notes',
+                         'items', 'subtotal', 'shippingFee', 'total',
+                         'status', 'emailDispatched', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) && (
+                         // Action 1: Verified store admin can manage any order status/notes/dispatch flag
+                         (isStoreAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'emailDispatched', 'updatedAt'])) ||
+                         // Action 2: Owner can update emailDispatched flag or cancel while non-terminal
+                         (existing().userId == request.auth.uid &&
+                          !isTerminalOrderStatus(existing().status) &&
+                          incoming().status in ['ENVIADO', 'CANCELADO'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailDispatched', 'notes', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(orderId) &&
+                       (isStoreAdmin() || (existing().userId == request.auth.uid && existing().status == 'CANCELADO'));
+    }
+
+    // --- PRODUCTS ---
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) &&
+                    (existing().published == true || existing().ownerId == request.auth.uid || isStoreAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().published == true || existing().ownerId == request.auth.uid || isStoreAdmin());
+
+      allow create: if isSignedIn() && isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       (incoming().published == false || isStoreAdmin()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'name', 'sku', 'category', 'description',
+                         'price', 'printTimeHours', 'layerHeight', 'materials',
+                         'imageKey', 'availableStock', 'published', 'featured',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'name', 'sku', 'category', 'description',
+                         'price', 'printTimeHours', 'layerHeight', 'materials',
+                         'imageKey', 'availableStock', 'published', 'featured',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) && (
+                         (isStoreAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'name', 'sku', 'category', 'description', 'price',
+                            'printTimeHours', 'layerHeight', 'materials',
+                            'imageKey', 'availableStock', 'published', 'featured', 'updatedAt'
+                          ])) ||
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().published == existing().published &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'name', 'sku', 'category', 'description', 'price',
+                            'printTimeHours', 'layerHeight', 'materials',
+                            'imageKey', 'availableStock', 'featured', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(productId) &&
+                       (existing().ownerId == request.auth.uid || isStoreAdmin());
+    }
+
+    // --- STORE CONFIG (Owner-isolated PII/email preferences) ---
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isValidId(settingId) && (isOwner(userId) || isStoreAdmin());
+      allow list: if isOwner(userId) || isStoreAdmin();
+
+      allow create: if isValidId(settingId) && isOwner(userId) &&
+                       isValidStoreConfig(incoming()) &&
+                       incoming().userId == userId &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().keys().hasAll([
+                         'userId', 'storeName', 'sellerEmail', 'shippingFee', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'storeName', 'sellerEmail', 'whatsapp',
+                         'pixKey', 'pickupAddress', 'shippingFee', 'updatedAt'
+                       ]);
+
+      allow update: if isValidId(settingId) && isOwner(userId) &&
+                       isValidStoreConfig(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'storeName', 'sellerEmail', 'whatsapp',
+                         'pixKey', 'pickupAddress', 'shippingFee', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(settingId) && isOwner(userId);
+    }
+  }
+}

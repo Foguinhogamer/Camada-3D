@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Customer 3D printing order persisted in Firestore and dispatched by email to the store owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the customer who placed the order."
+        },
+        "orderCode": {
+          "type": "string",
+          "description": "Short human-readable order identifier such as C3D-4821."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Full name of the buyer."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Buyer WhatsApp or phone number for order confirmation."
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "Optional buyer email address."
+        },
+        "recipientEmail": {
+          "type": "string",
+          "description": "Destination seller email address for order dispatch."
+        },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["RETIRADA", "ENTREGA"],
+          "description": "Whether the order is picked up or shipped."
+        },
+        "address": {
+          "type": "string",
+          "description": "Optional shipping street address when deliveryType is ENTREGA."
+        },
+        "cep": {
+          "type": "string",
+          "description": "Optional Brazilian postal code (CEP)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["PIX", "CARTAO", "DINHEIRO"],
+          "description": "Preferred payment method."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional special instructions or custom STL/3MF link."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1 to 30) of ordered 3D print line items."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Sum of line item totals in BRL."
+        },
+        "shippingFee": {
+          "type": "number",
+          "description": "Delivery fee in BRL."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final order total in BRL."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ENVIADO", "EM_IMPRESSAO", "PRONTO", "ENTREGUE", "CANCELADO"],
+          "description": "Current fulfillment status."
+        },
+        "emailDispatched": {
+          "type": "boolean",
+          "description": "Whether the Android email intent was opened for this order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "orderCode",
+        "customerName",
+        "customerPhone",
+        "recipientEmail",
+        "deliveryType",
+        "paymentMethod",
+        "items",
+        "subtotal",
+        "shippingFee",
+        "total",
+        "status",
+        "emailDispatched",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Customizable 3D printed catalog product managed by the store owner or drafted by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the product creator."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name."
+        },
+        "sku": {
+          "type": "string",
+          "description": "Short product SKU."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["DECORACAO", "SETUP", "COLECIONAVEIS", "UTILITARIOS", "SOB_MEDIDA"],
+          "description": "Storefront category."
+        },
+        "description": {
+          "type": "string",
+          "description": "Product description including print finish details."
+        },
+        "price": {
+          "type": "number",
+          "description": "Base price in BRL."
+        },
+        "printTimeHours": {
+          "type": "number",
+          "description": "Estimated printing time in hours."
+        },
+        "layerHeight": {
+          "type": "string",
+          "description": "Layer resolution string such as 0.16mm."
+        },
+        "materials": {
+          "type": "array",
+          "description": "Bounded list (1 to 6) of supported filament/resin materials."
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["vase", "organizer", "dragon", "hero"],
+          "description": "Key mapping to bundled studio product photography."
+        },
+        "availableStock": {
+          "type": "boolean",
+          "description": "Whether the product is currently accepting orders."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the product is published to the shared storefront (admin only)."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product is highlighted in the catalog."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "sku",
+        "category",
+        "description",
+        "price",
+        "printTimeHours",
+        "layerHeight",
+        "materials",
+        "imageKey",
+        "availableStock",
+        "published",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Seller store configuration including destination order email, PIX key, and delivery fee.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID matching the parent document path."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Display name for the 3D print studio."
+        },
+        "sellerEmail": {
+          "type": "string",
+          "description": "Destination email address receiving formatted order emails."
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Optional studio WhatsApp contact."
+        },
+        "pixKey": {
+          "type": "string",
+          "description": "Optional PIX key displayed on order summaries."
+        },
+        "pickupAddress": {
+          "type": "string",
+          "description": "Optional pickup address for local orders."
+        },
+        "shippingFee": {
+          "type": "number",
+          "description": "Default shipping fee in BRL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "storeName",
+        "sellerEmail",
+        "shippingFee",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer 3D printing orders readable by owner and verified store admin."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Custom 3D print products; public catalog items require published == true (admin-only), drafts are owner-scoped."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Owner-isolated store configuration document (settingId = store)."
+    }
+  }
+}

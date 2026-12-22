@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Camada 3D</string>
+    <string name="tagline">Impressão 3D sob medida</string>
+    <string name="default_seller_email">alisonsinho1605@gmail.com</string>
+    <string name="nav_store">Vitrine</string>
+    <string name="nav_cart">Sacola</string>
+    <string name="nav_orders">Pedidos</string>
+    <string name="nav_atelier">Ateliê</string>
+    <string name="auth_title">Camada 3D</string>
+    <string name="auth_subtitle">Peças exclusivas de impressão 3D com personalização de cor, material e envio imediato do pedido por e-mail.</string>
+    <string name="sign_in_google">Entrar com Google</string>
+    <string name="sign_out">Sair da conta</string>
+    <string name="send_order_email">Enviar pedido por e-mail</string>
+    <string name="copy_order">Copiar resumo</string>
+    <string name="resend_email">Reenviar e-mail</string>
+</resources>

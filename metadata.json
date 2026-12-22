@@ -1,0 +1,6 @@
+{
+  "name": "Camada 3D",
+  "description": "Loja de produtos de impressão 3D com personalização de cor e material e envio automático de pedidos por e-mail.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
